@@ -1,248 +1,240 @@
--- LocalScript: StarterPlayerScripts
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local UIS = game:GetService("UserInputService")
+local VirtualInputManager = game:GetService("VirtualInputManager")
+local VirtualUser = game:GetService("VirtualUser")
 local TeleportService = game:GetService("TeleportService")
 local player = Players.LocalPlayer
-
--- Ayarlar
-local hoverHeight = 13 -- havada asılı kalma yüksekliği
-local pulsesPerTarget = 20 -- her target için ışınlanma sayısı
-local pulseInterval = 0.05 -- her döngüde bekleme
-local waitAfterCycle = 1 -- tüm zombiler bitince bekleme
-local flySpeed = 5 -- karakterin yukarı çıkma hızı (stud/s)
-
--- GUI
-local gui = Instance.new("ScreenGui", player:WaitForChild("PlayerGui"))
-gui.Name = "AutoAttackGui"
-
-local frame = Instance.new("Frame", gui)
-frame.Size = UDim2.new(0, 350, 0, 220)
-frame.Position = UDim2.new(0.5, -175, 0.5, -110)
-frame.BackgroundColor3 = Color3.fromRGB(120, 20, 200)
-frame.BackgroundTransparency = 0.3
-Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 12)
-
-local title = Instance.new("TextLabel", frame)
-title.Size = UDim2.new(1, -20, 0, 30)
-title.Position = UDim2.new(0, 10, 0, 10)
-title.BackgroundTransparency = 1
-title.Text = "Auto Attack v2"
-title.Font = Enum.Font.GothamBold
-title.TextSize = 20
-title.TextColor3 = Color3.new(1, 1, 1)
-
--- Start/Stop Button
-local btn = Instance.new("TextButton", frame)
-btn.Size = UDim2.new(1, -20, 0, 50)
-btn.Position = UDim2.new(0, 10, 0, 50)
-btn.Text = "Start Auto Attack"
-btn.Font = Enum.Font.GothamBold
-btn.TextSize = 18
-btn.BackgroundColor3 = Color3.fromRGB(120, 20, 200)
-btn.BackgroundTransparency = 0.3
-btn.TextColor3 = Color3.new(1,1,1)
-Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 12)
-
--- Back to Lobby Button
-local backBtn = Instance.new("TextButton", frame)
-backBtn.Size = UDim2.new(1, -20, 0, 40)
-backBtn.Position = UDim2.new(0, 10, 0, 110)
-backBtn.Text = "Back to Lobby"
-backBtn.Font = Enum.Font.GothamBold
-backBtn.TextSize = 18
-backBtn.BackgroundColor3 = Color3.fromRGB(120, 20, 200)
-backBtn.BackgroundTransparency = 0.3
-backBtn.TextColor3 = Color3.new(1,1,1)
-Instance.new("UICorner", backBtn).CornerRadius = UDim.new(0, 12)
-
--- Gizle Butonu (-)
-local hideBtn = Instance.new("TextButton", frame)
-hideBtn.Size = UDim2.new(0, 30, 0, 30)
-hideBtn.Position = UDim2.new(1, -40, 0, 10)
-hideBtn.Text = "-"
-hideBtn.Font = Enum.Font.GothamBold
-hideBtn.TextSize = 20
-hideBtn.BackgroundColor3 = Color3.fromRGB(90, 0, 150)
-hideBtn.BackgroundTransparency = 0.3
-hideBtn.TextColor3 = Color3.new(1,1,1)
-Instance.new("UICorner", hideBtn).CornerRadius = UDim.new(0, 12)
-
--- Kapatma Butonu (X)
-local closeBtn = Instance.new("TextButton", frame)
-closeBtn.Size = UDim2.new(0, 30, 0, 30)
-closeBtn.Position = UDim2.new(1, -80, 0, 10)
-closeBtn.Text = "X"
-closeBtn.Font = Enum.Font.GothamBold
-closeBtn.TextSize = 20
-closeBtn.BackgroundColor3 = Color3.fromRGB(150, 0, 0)
-closeBtn.BackgroundTransparency = 0.3
-closeBtn.TextColor3 = Color3.new(1,1,1)
-Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(0, 12)
-
--- State
-local running = false
-local createdParts = {}
-local followConns = {}
-local flying = false
-
--- Helpers
-local function getHRP()
-	local c = player.Character
-	return c and c:FindFirstChild("HumanoidRootPart")
+local mouse = player:GetMouse()
+if player:FindFirstChild("HuntyZombie_Loaded") then return end
+local loadedFlag = Instance.new("BoolValue")
+loadedFlag.Name = "HuntyZombie_Loaded"
+loadedFlag.Parent = player
+local Rayfield = loadstring(game:HttpGet("https://sirius.menu/rayfield"))()
+local Window = Rayfield:CreateWindow({
+    Name = "Hunty Zombie / Velocity Hub",
+    LoadingTitle = "Please wait",
+    LoadingSubtitle = "By: Zurciu and DragonKing",
+    ShowText = "Hunty Zombie / Velocity Hub",
+    ConfigurationSaving = {
+        Enabled = true,
+        FolderName = "HuntyZombie",
+        FileName = "Config"
+    },
+    KeySystem = false
+})
+Rayfield:Notify({
+    Title = "Hunty Zombie",
+    Content = "Script loaded! Previous settings restored.",
+    Duration = 5
+})
+local MainTab    = Window:CreateTab("Main", 4483362458)
+local EndlessTab = Window:CreateTab("Endless", 4483362458)
+local RaidTab    = Window:CreateTab("Raid", 4483362458)  
+MainTab:CreateButton({
+    Name = "Go to Lobby",
+    Callback = function()
+        Rayfield:Notify({ Title = "Teleport", Content = "Teleporting to Lobby...", Duration = 4 })
+        TeleportService:Teleport(103754275310547, player)
+    end
+})
+MainTab:CreateToggle({
+    Name = "Anti AFK",
+    CurrentValue = false,
+    Flag = "AntiAfkToggle",
+    Callback = function(state)
+        if state then
+            player.Idled:Connect(function()
+                VirtualUser:Button2Down(Vector2.new(0,0), workspace.CurrentCamera.CFrame)
+                task.wait(1)
+                VirtualUser:Button2Up(Vector2.new(0,0), workspace.CurrentCamera.CFrame)
+            end)
+        end
+    end
+})
+local isFarming = false
+local farmThread, farmConnection
+local function isZombieDead(model)
+    local bar = model:FindFirstChild("Head")
+        and model.Head:FindFirstChild("EntityHealth")
+        and model.Head.EntityHealth:FindFirstChild("HealthBar")
+        and model.Head.EntityHealth.HealthBar:FindFirstChild("Bar")
+    if bar and bar:IsA("Frame") then
+        return bar.Size == UDim2.new(0,0,1,0)
+    end
+    return true
 end
-
-local function findNearbyBasePart(obj)
-	if not obj then return nil end
-	if obj:IsA("BasePart") then return obj end
-	for _, d in ipairs(obj:GetDescendants()) do
-		if d:IsA("BasePart") then return d end
-	end
-	return nil
+local function getAliveZombies()
+    local alive = {}
+    local folder = workspace:FindFirstChild("Entities") and workspace.Entities:FindFirstChild("Zombie")
+    if folder then
+        for _, model in folder:GetChildren() do
+            if model:IsA("Model") and not isZombieDead(model) then
+                table.insert(alive, model)
+            end
+        end
+    end
+    return alive
 end
-
-local function makeHoverPart(model)
-	if createdParts[model] and createdParts[model].Parent then return createdParts[model] end
-	local base = model:FindFirstChild("HumanoidRootPart") or findNearbyBasePart(model)
-	if not base then return nil end
-	local p = Instance.new("Part")
-	p.Name = "HoverPart"
-	p.Size = Vector3.new(1,1,1)
-	p.Transparency = 1
-	p.CanCollide = false
-	p.Anchored = true
-	p.CFrame = base.CFrame + Vector3.new(0, hoverHeight, 0)
-	p.Parent = workspace
-	createdParts[model] = p
-	return p
+local function rapidFreeze(pos)
+    local char = player.Character or player.CharacterAdded:Wait()
+    local hrp = char:FindFirstChild("HumanoidRootPart")
+    if not hrp then return end
+    local start = tick()
+    farmConnection = RunService.Heartbeat:Connect(function()
+        if tick() - start > 0.1 then farmConnection:Disconnect() return end
+        hrp.CFrame = CFrame.new(pos)
+        VirtualUser:Button1Down(Vector2.new(mouse.X, mouse.Y), workspace.CurrentCamera.CFrame)
+    end)
+    task.delay(0.1, function()
+        if farmConnection then farmConnection:Disconnect() end
+        VirtualUser:Button1Up(Vector2.new(mouse.X, mouse.Y), workspace.CurrentCamera.CFrame)
+    end)
 end
-
-local function cleanupPart(model)
-	local p = createdParts[model]
-	if p and p.Parent then p:Destroy() end
-	createdParts[model] = nil
+local function startFarm()
+    if farmThread then return end
+    farmThread = task.spawn(function()
+        while Rayfield.Flags["AutoFarmToggle"].CurrentValue do
+            local zombies = getAliveZombies()
+            if #zombies = 0 then task.wait(0.5)
+            else
+                for _, zombie in ipairs(zombies) do
+                    if not Rayfield.Flags["AutoFarmToggle"].CurrentValue then break end
+                    while not isZombieDead(zombie) and Rayfield.Flags["AutoFarmToggle"].CurrentValue do
+                        local root = zombie:FindFirstChild("HumanoidRootPart") 
+                            or zombie:FindFirstChild("Torso") 
+                            or zombie.PrimaryPart 
+                            or zombie:FindFirstChildWhichIsA("BasePart")
+                        if root then
+                            rapidFreeze(Vector3.new(root.Position.X, root.Position.Y + 8.5, root.Position.Z))
+                        end
+                        task.wait(0.11)
+                    end
+                    task.wait(0.05)
+                end
+            end
+            task.wait(0.1)
+        end
+    end)
 end
-
-local function triggerPromptsForModel(model, hoverCFrame)
-	local hrp = getHRP()
-	if not hrp then return end
-	for _, obj in ipairs(model:GetDescendants()) do
-		if obj:IsA("ProximityPrompt") then
-			local refPart = obj.Parent:IsA("BasePart") and obj.Parent or findNearbyBasePart(obj.Parent)
-			if refPart then
-				pcall(function()
-					hrp.CFrame = refPart.CFrame + Vector3.new(0, hoverHeight, 0)
-					if obj.InputHoldBegin then
-						obj:InputHoldBegin()
-						task.wait(0.02)
-						obj:InputHoldEnd()
-					elseif obj.Trigger then
-						obj:Trigger()
-					end
-				end)
-			end
-			if hrp and hoverCFrame then pcall(function() hrp.CFrame = hoverCFrame end) end
-			task.wait(0.01)
-		end
-	end
-end
-
-local function activateToolOnce()
-	local char = player.Character
-	if not char then return end
-	local tool = char:FindFirstChildOfClass("Tool")
-	if tool then pcall(function() tool:Activate() end) end
-end
-
--- Uçuş döngüsü
-local function startFlying()
-	if flying then return end
-	flying = true
-	task.spawn(function()
-		while flying do
-			local hrp = getHRP()
-			if hrp then
-				hrp.CFrame = hrp.CFrame + Vector3.new(0, flySpeed * pulseInterval, 0)
-			end
-			task.wait(pulseInterval)
-		end
-	end)
-end
-
-local function stopFlying()
-	flying = false
-end
-
--- Auto Attack Loop
-local function autoLoop()
-	startFlying()
-	while running do
-		local entitiesFolder = workspace:FindFirstChild("Entities")
-		local zombiesFolder = entitiesFolder and entitiesFolder:FindFirstChild("Zombie")
-		if not zombiesFolder then task.wait(1) else
-			for _, zombie in ipairs(zombiesFolder:GetChildren()) do
-				if not running then break end
-				if zombie:IsA("Model") then
-					for _, target in ipairs(zombie:GetChildren()) do
-						if not running then break end
-						if not (target:IsA("Model") or target:IsA("BasePart")) then continue end
-						local hover = makeHoverPart(target)
-						if not hover then continue end
-						for i=1,pulsesPerTarget do
-							if not running then break end
-							local hrp = getHRP()
-							local hoverC = hover and hover.Parent and hover.CFrame or nil
-							if hrp and hoverC then
-								pcall(function() hrp.CFrame = hoverC end)
-								pcall(function() triggerPromptsForModel(target, hoverC) end)
-								pcall(activateToolOnce)
-							end
-							task.wait(pulseInterval)
-						end
-						cleanupPart(target)
-					end
-				end
-			end
-		end
-		task.wait(waitAfterCycle)
-	end
-	stopFlying()
-end
-
--- Buttons
-btn.Activated:Connect(function()
-	if running then
-		running = false
-		stopFlying()
-		btn.Text = "Start Auto Attack"
-	else
-		running = true
-		startFlying()
-		btn.Text = "Stop Auto Attack"
-		task.spawn(autoLoop)
-	end
-end)
-
-backBtn.Activated:Connect(function()
-	TeleportService:Teleport(103754275310547, player)
-end)
-
-hideBtn.Activated:Connect(function()
-	frame.Visible = false
-end)
-
-closeBtn.Activated:Connect(function()
-	running = false
-	flying = false
-	gui:Destroy()
-end)
-
--- K tuşu ile aç/kapat
-UIS.InputBegan:Connect(function(input, gp)
-	if gp then return end
-	if input.KeyCode == Enum.KeyCode.K then
-		frame.Visible = not frame.Visible
-	end
-end)
-
-print("Script hazır kral. Auto Attack havada uçuyor, X kapatır, - gizler, K açar/kapatır.")
+EndlessTab:CreateToggle({
+    Name = "Auto Farm (Island)",
+    CurrentValue = false,
+    Flag = "AutoFarmToggle",
+    Callback = function(state)
+        if state then
+            Rayfield:Notify({ Title = "Auto Farm", Content = "Started!", Duration = 4 })
+            startFarm()
+        else
+            Rayfield:Notify({ Title = "Auto Farm", Content = "Stopped!", Duration = 4 })
+            if farmThread then task.cancel(farmThread) farmThread = nil end
+            if farmConnection then farmConnection:Disconnect() end
+            VirtualUser:Button1Up(Vector2.new(mouse.X, mouse.Y), workspace.CurrentCamera.CFrame)
+        end
+    end
+})
+EndlessTab:CreateToggle({
+    Name = "Auto Perk (Spam E)",
+    CurrentValue = false,
+    Flag = "AutoPerkToggle",
+    Callback = function(state)
+        if state then
+            local conn
+            conn = RunService.Heartbeat:Connect(function()
+                if not Rayfield.Flags["AutoPerkToggle"].CurrentValue then conn:Disconnect() return end
+                VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.E, false, game)
+                task.wait(0.05)
+                VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.E, false, game)
+                task.wait(0.95)
+            end)
+        end
+    end
+})
+local raidFarmThread, raidConn
+local originalPos
+RaidTab:CreateToggle({
+    Name = "Farm Raid",
+    CurrentValue = false,
+    Flag = "RaidFarmToggle",
+    Callback = function(state)
+        if state then
+            Rayfield:Notify({ Title = "Raid Farm", Content = "Started!", Duration = 4 })
+            raidFarmThread = task.spawn(function()
+                while Rayfield.Flags["RaidFarmToggle"].CurrentValue do
+                    local doorsFolder = workspace:FindFirstChild("School") and workspace.School:FindFirstChild("Doors")
+                    if doorsFolder then
+                        for _, doorModel in ipairs(doorsFolder:GetChildren()) do
+                            if not Rayfield.Flags["RaidFarmToggle"].CurrentValue then break end
+                            if doorModel:IsA("Model") then
+                                local part = doorModel.PrimaryPart or doorModel:FindFirstChildWhichIsA("BasePart")
+                                if part then
+                                    for i = 1, 30 do -- çok hızlı
+                                        player.Character.HumanoidRootPart.CFrame = part.CFrame + Vector3.new(0, 5, 0)
+                                        task.wait()
+                                    end
+                                end
+                            end
+                        end
+                    end
+                    local zombies = getAliveZombies()
+                    for _, zombie in ipairs(zombies) do
+                        if not Rayfield.Flags["RaidFarmToggle"].CurrentValue then break end
+                        while not isZombieDead(zombie) and Rayfield.Flags["RaidFarmToggle"].CurrentValue do
+                            local root = zombie:FindFirstChild("HumanoidRootPart") or zombie.PrimaryPart
+                            if root then
+                                rapidFreeze(root.Position + Vector3.new(0, 9, 0))
+                            end
+                            task.wait(0.11)
+                        end
+                    end
+                    task.wait(0.3)
+                end
+            end)
+        else
+            Rayfield:Notify({ Title = "Raid Farm", Content = "Stopped!", Duration = 4 })
+            if raidFarmThread then task.cancel(raidFarmThread) raidFarmThread = nil end
+            if raidConn then raidConn:Disconnect() end
+        end
+    end
+})
+RaidTab:CreateButton({
+    Name = "Open All Doors",
+    Callback = function()
+        Rayfield:Notify({ Title = "Open All Doors", Content = "Opening doors...", Duration = 4 })
+        local char = player.Character or player.CharacterAdded:Wait()
+        local hrp = char:FindFirstChild("HumanoidRootPart")
+        if hrp then originalPos = hrp.CFrame end
+        local doorsFolder = workspace:FindFirstChild("School") and workspace.School:FindFirstChild("Doors")
+        if doorsFolder then
+            for _, doorModel in ipairs(doorsFolder:GetChildren()) do
+                if doorModel:IsA("Model") then
+                    local pivot = doorModel.WorldPivot
+                    for i = 1, 35 do
+                        hrp.CFrame = pivot + Vector3.new(0, 5, 0)
+                        task.wait(0.05) -- yavaş
+                    end
+                end
+            end
+        end
+        if originalPos and hrp then
+            hrp.CFrame = originalPos
+        end
+        Rayfield:Notify({ Title = "Open All Doors", Content = "Finished & returned!", Duration = 4 })
+    end
+})
+RaidTab:CreateToggle({
+    Name = "Auto Perk (Spam E)",
+    CurrentValue = false,
+    Flag = "AutoPerkToggle",
+    Callback = function(state)
+        if state then
+            local conn
+            conn = RunService.Heartbeat:Connect(function()
+                if not Rayfield.Flags["AutoPerkToggle"].CurrentValue then conn:Disconnect() return end
+                VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.E, false, game)
+                task.wait(0.05)
+                VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.E, false, game)
+                task.wait(0.95)
+            end)
+        end
+    end
+})
